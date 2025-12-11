@@ -1,0 +1,78 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL") // <--- This line tells Prisma where to look
+}
+
+model Student {
+  id                  String       @id @default(cuid())
+  schoolId            String       @unique
+  email               String?
+  password            String
+  role                String       @default("student")
+  firstName           String?
+  lastName            String?
+  createdAt           DateTime     @default(now())
+  reports             Report[]     @relation("studentReports")
+  claims              Claim[]
+  messagesSent        Message[]    @relation("fromMessages")
+  messagesReceived    Message[]    @relation("toMessages")
+  fakeReportsReported FakeReport[] @relation("reporter") // <-- added
+  avatarUrl  String?
+}
+
+model Report {
+  id                String       @id @default(cuid())
+  title             String
+  category          String
+  brandModel        String?
+  uniqueIdentifiers String?
+  dateFound         DateTime?
+  timeFound         String?
+  locationFound     String?
+  description       String?
+  isFoundPost       Boolean // true = found item post, false = lost item post
+  postedById        String
+  postedBy          Student      @relation(fields: [postedById], references: [id], name: "studentReports")
+  createdAt         DateTime     @default(now())
+  fakeReports       FakeReport[]
+  claims            Claim[]
+  messages          Message[] // <-- added
+  status            String       @default("active") // active, claimed, resolved
+}
+
+model FakeReport {
+  id         String   @id @default(cuid())
+  reportId   String
+  reporterId String
+  reason     String?
+  createdAt  DateTime @default(now())
+  report     Report   @relation(fields: [reportId], references: [id])
+  reporter   Student  @relation("reporter", fields: [reporterId], references: [id]) // <-- added name
+}
+
+model Claim {
+  id         String   @id @default(cuid())
+  reportId   String
+  claimantId String
+  message    String?
+  status     String   @default("pending") // pending, accepted, rejected, returned
+  createdAt  DateTime @default(now())
+  report     Report   @relation(fields: [reportId], references: [id])
+  claimant   Student  @relation(fields: [claimantId], references: [id])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  fromId    String
+  toId      String
+  reportId  String? // optional link to the item
+  content   String
+  createdAt DateTime @default(now())
+  from      Student  @relation("fromMessages", fields: [fromId], references: [id])
+  to        Student  @relation("toMessages", fields: [toId], references: [id])
+  report    Report?  @relation(fields: [reportId], references: [id])
+}
